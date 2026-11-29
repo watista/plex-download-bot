@@ -60,6 +60,27 @@ class SerieTest(MovieTest):
         [message] = self.admin_messages()
         self.assertIn("with 36 seasons", message)
 
+    async def test_the_admin_message_about_an_unmonitored_serie_says_it_is_a_serie(self):
+        unmonitored = {**THE_BEAR, "status": "continuing", "monitored": False}
+
+        await self.serie.media_option(self.update("0"), self.context(media_object=[unmonitored]))
+
+        [line] = self.lines("media_request")
+        self.assertEqual(line["outcome"], "unmonitored")
+        self.assertTrue(any("User has requested the serie The Bear - (136315) which has been marked as unmonitored"
+                            in msg for msg in self.admin_messages()))
+
+    async def test_the_admin_message_about_a_downloaded_serie_says_it_is_a_serie(self):
+        downloaded = {**THE_BEAR, "status": "continuing", "monitored": True}
+        self.serie.plex.link = AsyncMock(return_value=None)
+
+        await self.serie.media_option(self.update("0"), self.context(media_object=[downloaded]))
+
+        [line] = self.lines("media_request")
+        self.assertEqual(line["outcome"], "already_downloaded")
+        self.assertTrue(any("User has requested the serie The Bear - (136315) while it's already downløaded"
+                            in msg for msg in self.admin_messages()))
+
     async def test_subscribe_after_a_request(self):
         state = await self.serie.aanmelden(self.update("yes"), self.context(media_data=dict(THE_BEAR)))
 
