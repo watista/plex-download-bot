@@ -17,6 +17,7 @@ from src.commands.start import Start
 from src.faults import Fault, service_name
 from src.interaction import working_on
 from src.log import get_logger
+from src.telegram_out import answer_button
 
 
 log = get_logger(__name__)
@@ -211,7 +212,7 @@ class Media(ABC):
 
         # Answer query and remove the keyboard of the previous options message
         log.info("pressed 'show more'", event="search_button", button="more")
-        await update.callback_query.answer()
+        await answer_button(update.callback_query)
         await update.callback_query.edit_message_reply_markup(reply_markup=None)
 
         # Ignore if 'toon meer' was already used
@@ -228,7 +229,7 @@ class Media(ABC):
                  event="search_button", button=button)
 
         # Acknowledge the callback
-        await update.callback_query.answer()
+        await answer_button(update.callback_query)
 
         if update.callback_query.data == "no":
             await self.function.send_message(f"Oke, je kan de bot altijd opnieuw starten door /start te sturen.", update, context)
@@ -264,7 +265,7 @@ class Media(ABC):
         """ Handles the specific user media choice and downloads it """
 
         # Answer query and set media_data based on option number
-        await update.callback_query.answer()
+        await answer_button(update.callback_query)
         option = int(update.callback_query.data) + 1
         context.user_data['media_data'] = context.user_data["media_object"][option - 1]
 
@@ -440,7 +441,7 @@ class Media(ABC):
         """ Handles if the user wants te be updated about the requested media """
 
         # Answer query
-        await update.callback_query.answer()
+        await answer_button(update.callback_query)
         choice = "no" if update.callback_query.data == f"{context.user_data['label']}_notify_no" else "yes"
         media = chosen_media(context.user_data)
         log.info(f"notify when {title_and_year(media)} is online: {choice}", event="notify_choice", choice=choice,

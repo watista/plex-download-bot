@@ -14,6 +14,7 @@ from src.commands.media import Media, chosen_media, title_and_year
 from src.faults import Fault
 from src.services.sonarr import Sonarr
 from src.log import get_logger
+from src.telegram_out import answer_button
 
 
 log = get_logger(__name__)
@@ -112,7 +113,7 @@ class Serie(Media):
         """ Handles if the user wants the media to be quality upgraded """
 
         # Answer query
-        await update.callback_query.answer()
+        await answer_button(update.callback_query)
         choice = "no" if update.callback_query.data == "serie_upgrade_no" else "yes"
         log.info(f"something wrong with the download of {title_and_year(chosen_media(context.user_data))}: {choice}",
                  event="quality_request", choice=choice, media=chosen_media(context.user_data))
@@ -174,7 +175,7 @@ class Serie(Media):
         context.user_data["serie_upgrade_option"] = reason
         log.info(f"quality request for {title_and_year(chosen_media(context.user_data))}: {reason}",
                  event="quality_request", reason=reason, media=chosen_media(context.user_data))
-        await update.callback_query.answer()
+        await answer_button(update.callback_query)
 
         # Aks question which season/episode needs to be upgrade
         await self.function.send_message(f"Om welk seizoen en/of episode gaat het?", update, context)
@@ -201,7 +202,7 @@ class Serie(Media):
         """ Handles if the user wants te be updated about future new serie episodes """
 
         # Answer query
-        await update.callback_query.answer()
+        await answer_button(update.callback_query)
 
         # Finish conversation if chosen
         if update.callback_query.data == "no":

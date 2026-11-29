@@ -10,6 +10,7 @@ from src.states import MOVIE_OPTION, MOVIE_NOTIFY, MOVIE_UPGRADE, MOVIE_UPGRADE_
 from src.commands.media import Media, chosen_media, title_and_year
 from src.services.radarr import Radarr
 from src.log import get_logger
+from src.telegram_out import answer_button
 
 
 log = get_logger(__name__)
@@ -109,7 +110,7 @@ class Movie(Media):
         """ Handles if the user wants the media to be quality upgraded """
 
         # Answer query
-        await update.callback_query.answer()
+        await answer_button(update.callback_query)
         choice = "no" if update.callback_query.data == "film_upgrade_no" else "yes"
         log.info(f"something wrong with the download of {title_and_year(chosen_media(context.user_data))}: {choice}",
                  event="quality_request", choice=choice, media=chosen_media(context.user_data))
@@ -151,7 +152,7 @@ class Movie(Media):
         """ Handles the specific info about the media upgrade """
 
         # Answer query
-        await update.callback_query.answer()
+        await answer_button(update.callback_query)
         reason = update.callback_query.data
         log.info(f"quality request for {title_and_year(chosen_media(context.user_data))}: {reason}",
                  event="quality_request", reason=reason, media=chosen_media(context.user_data))

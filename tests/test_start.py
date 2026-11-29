@@ -7,6 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
+from telegram.error import BadRequest
 from telegram.ext import ConversationHandler
 
 from src.commands.maintenance import Maintenance
@@ -16,6 +17,7 @@ from src.log import setup_logging
 from src.states import REQUEST_ACCOUNT, REQUEST_MOVIE, VERIFY, VERIFY_PWD
 from test_conversation import message, press
 from test_log import MAIN, LogFolder
+from test_telegram_out import TOO_OLD
 
 
 # The password of the account wouter
@@ -86,6 +88,25 @@ class StartTest(LogFolder, unittest.IsolatedAsyncioTestCase):
         self.assertEqual(line["msg"], "chose 'movie' in the start menu")
         self.assertEqual((line["event"], line["menu"], line["button"]), ("menu_choice", "start", "movie_request"))
         self.assertNotIn("outcome", line)
+
+    async def test_a_press_in_the_start_menu_that_came_in_too_late_still_counts(self):
+        # The press waited minutes behind a Radarr that did not respond, and Telegram no longer takes the answer
+        update = press("movie_request")
+        update.callback_query.get_bot().answer_callback_query.side_effect = BadRequest(TOO_OLD)
+
+        state = await self.start().verification(update, MagicMock(user_data={}))
+
+        self.assertEqual(state, REQUEST_MOVIE)
+        self.functions.send_message.assert_awaited_once()
+        # One answer for the one press, so one line about it
+        self.assertEqual([line["event"] for line in self.read(MAIN)], ["button_answered_late", "menu_choice"])
+
+    async def test_a_new_account_is_answered_once(self):
+        update = press("account_request")
+
+        await self.start().account_request(update, MagicMock(user_data={}))
+
+        update.callback_query.get_bot().answer_callback_query.assert_awaited_once()
 
     async def test_a_command_that_needs_a_login(self):
         await self.start().verification(message("/afmelden_serie"), MagicMock(user_data={}))

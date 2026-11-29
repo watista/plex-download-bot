@@ -21,7 +21,7 @@ from src.faults import MONTHS, FaultKind
 from src.interaction import ALPHABET, CODE_LENGTH, Send
 from src.log import files, get_logger
 from src.log.search import Found, Position, Query, from_library, search
-from src.telegram_out import MAX_LENGTH, length
+from src.telegram_out import MAX_LENGTH, answer_button, length
 
 
 log = get_logger(__name__)
@@ -115,7 +115,7 @@ class LogCommand:
     async def page_button(self, update: Update, context: CallbackContext) -> None:
         """ "⬅️ Earlier" or "Later ➡️": the page before or after the line in the button, in place of this one """
         query = update.callback_query
-        await query.answer()
+        await answer_button(query)
         direction, kind, day, offset, argument = BUTTON.fullmatch(query.data).groups()
         button = "earlier" if direction == EARLIER else "later"
         log.info(f"/log {argument}: {button}", event="admin_command", command="/log", argument=argument, button=button)

@@ -12,6 +12,7 @@ from src.commands.media import results_text, title_and_year
 from src.conversation import ignored_line
 from src.faults import Fault, FaultKind
 from src.log import get_logger
+from src.telegram_out import answer_button
 
 from src.states import AFMELDEN_OPTIE, AANMELD_OPTIE, AANMELD_CHOICE, step_name
 
@@ -118,7 +119,7 @@ class Subscribe:
     async def aanmeld_keus(self, update: Update, context: CallbackContext) -> int:
 
         # Answer query and set aanmeld_data based on option number
-        await update.callback_query.answer()
+        await answer_button(update.callback_query)
         orig_index = int(update.callback_query.data)
         context.user_data['aanmeld_data'] = context.user_data["aanmeld_object"][orig_index]
 
@@ -205,7 +206,7 @@ class Subscribe:
     async def afmelden_optie(self, update: Update, context: CallbackContext) -> None:
 
         query = update.callback_query
-        await query.answer()
+        await answer_button(query)
 
         serie_id = query.data
         user_id = str(query.from_user.id)

@@ -9,6 +9,7 @@ from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import CallbackContext, ConversationHandler
 from src.conversation import command_or_choice_line
 from src.log import get_logger
+from src.telegram_out import answer_button
 from src.states import MESSAGE_ID, MESSAGE_MESSAGE, MESSAGE_ALL_ID, ADD_MOVIE, ADD_MOVIE_USER
 
 
@@ -55,7 +56,7 @@ class Message:
         """ Turns the general updates of the Beheerder on or off for this user """
         log.info(**command_or_choice_line(update))
         if update.callback_query:
-            await update.callback_query.answer()
+            await answer_button(update.callback_query)
 
         data = await self._load_data()
         subs = data.setdefault("update_messages", {})
