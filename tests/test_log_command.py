@@ -10,7 +10,7 @@ from unittest.mock import AsyncMock
 from telegram.error import BadRequest
 
 import test_search
-from src.commands.log import LogCommand
+from src.commands.log import LogCommand, _row
 from src.log import setup_logging
 from src.telegram_out import TelegramOut, length
 from test_conversation import in_group, message, press
@@ -107,12 +107,12 @@ class LogCommandTest(LogFolder, unittest.IsolatedAsyncioTestCase):
             "📋 <b>wouter</b>",
             "",
             "Mon 7 Dec",
-            "<b>14:05</b> command /start",
-            "<b>14:06</b> searched 'dune' for movie: 7 results",
-            "⚠️ <b>14:06</b> Bug · radarr: This movie has already been added <code>k7p2qx</code>",
-            "<b>14:06</b> admin message sent: bug",
+            "<b>7-12-2026 14:05:01</b> command /start",
+            "<b>7-12-2026 14:06:02</b> searched 'dune' for movie: 7 results",
+            "⚠️ <b>7-12-2026 14:06:10</b> Bug · radarr: This movie has already been added <code>k7p2qx</code>",
+            "<b>7-12-2026 14:06:11</b> admin message sent: bug",
             "Tue 8 Dec",
-            "<b>09:12</b> sent user message online about Dune (2021)",
+            "<b>8-12-2026 09:12:00</b> sent user message online about Dune (2021)",
             "",
             "Logs on thuisserver since 2026-12-07",
         ]))
@@ -126,9 +126,9 @@ class LogCommandTest(LogFolder, unittest.IsolatedAsyncioTestCase):
             "📋 Code <code>k7p2qx</code> · wouter",
             "",
             "Mon 7 Dec",
-            "⚠️ <b>14:06</b> Bug · radarr: This movie has already been added (HTTPStatusError) <code>k7p2qx</code>",
-            "<b>14:06</b> Retrying after the error",
-            "<b>14:06</b> admin message sent: bug",
+            "⚠️ <b>7-12-2026 14:06:10</b> Bug · radarr: This movie has already been added (HTTPStatusError) <code>k7p2qx</code>",
+            "<b>7-12-2026 14:06:10</b> Retrying after the error",
+            "<b>7-12-2026 14:06:11</b> admin message sent: bug",
             "",
             "Traceback over SSH: <code>grep k7p2qx</code>",
             "Logs on thuisserver since 2026-12-07",
@@ -156,9 +156,9 @@ class LogCommandTest(LogFolder, unittest.IsolatedAsyncioTestCase):
             "Wouter: <code>1</code> · Sanne: <code>3</code>",
             "",
             "Mon 7 Dec",
-            "<b>08:00</b> Sanne: login: ok",
-            "<b>08:01</b> Sanne: command /start",
-            "<b>08:02</b> Wouter: command /help",
+            "<b>7-12-2026 08:00:00</b> Sanne: login: ok",
+            "<b>7-12-2026 08:01:00</b> Sanne: command /start",
+            "<b>7-12-2026 08:02:00</b> Wouter: command /help",
             "",
             "Logs on thuisserver since 2026-12-07",
         ]))
@@ -168,18 +168,20 @@ class LogCommandTest(LogFolder, unittest.IsolatedAsyncioTestCase):
                    line("07T08:01:00.000", "command /start", user_id=3, account="wouter", event="command"),
                    line("07T08:02:00.000", "command /help", user_id=1, account="wouter", event="command"))
 
-        self.assertIn("<b>08:01</b> command /start", await self.log("3"))
+        self.assertIn("<b>7-12-2026 08:01:00</b> command /start", await self.log("3"))
 
     async def test_a_line_over_200_characters_is_cut(self):
         self.write("07", line("07T08:00:00.000", "x" * 300, user_id=1, account="wouter"))
 
-        [shown] = [row for row in (await self.log("wouter")).split("\n") if row.startswith("<b>08:00</b>")]
-        self.assertEqual(shown, f"<b>08:00</b> {'x' * 199}…")
+        [shown] = [row for row in (await self.log("wouter")).split("\n")
+                   if row.startswith("<b>7-12-2026 08:00:00</b>")]
+        self.assertEqual(shown, f"<b>7-12-2026 08:00:00</b> {'x' * 199}…")
 
     async def test_msg_is_escaped_for_html(self):
         self.write("07", line("07T08:00:00.000", "searched '<b>Tom & Jerry</b>'", user_id=1, account="wouter"))
 
-        self.assertIn("<b>08:00</b> searched '&lt;b&gt;Tom &amp; Jerry&lt;/b&gt;'", await self.log("wouter"))
+        self.assertIn("<b>7-12-2026 08:00:00</b> searched '&lt;b&gt;Tom &amp; Jerry&lt;/b&gt;'",
+                      await self.log("wouter"))
 
     async def test_recognized_as_digits_then_account_name_then_code(self):
         self.write("07",
@@ -204,7 +206,7 @@ class LogCommandTest(LogFolder, unittest.IsolatedAsyncioTestCase):
             with self.subTest(argument=argument):
                 text = await self.log(argument)
                 self.assertIn(shown, text)
-                self.assertEqual(text.count("<b>08:0"), 1)
+                self.assertEqual(text.count("<b>7-12-2026 08:0"), 1)
 
     async def test_the_texts_when_nothing_is_found(self):
         self.wouter()
@@ -287,7 +289,7 @@ class LogCommandTest(LogFolder, unittest.IsolatedAsyncioTestCase):
         retry = self.bot.send_message.await_args.kwargs
         self.assertIsNone(retry["parse_mode"])
         self.assertTrue(retry["text"].startswith("⚠️ Telegram rejected the formatting: Can't parse entities"))
-        self.assertIn("14:06 Bug · radarr: This movie has already been added k7p2qx", retry["text"])
+        self.assertIn("7-12-2026 14:06:10 Bug · radarr: This movie has already been added k7p2qx", retry["text"])
         self.assertTrue(retry["text"].endswith("Logs on thuisserver since 2026-12-07"))
         [bug] = [line for line in self.read("dev-plex-download-bot-2026-12-08.jsonl") if line.get("fault")]
         self.assertEqual((bug["level"], bug["fault"], bug["service"]), ("ERROR", "bug", "telegram"))
@@ -301,6 +303,20 @@ class LogCommandTest(LogFolder, unittest.IsolatedAsyncioTestCase):
 
         self.bot.edit_message_text.assert_awaited_once()
         self.bot.send_message.assert_not_awaited()
+
+
+class RowTest(unittest.TestCase):
+    """ A row of a page starts with the date and the time of its line """
+
+    def test_the_date_without_leading_zeros_and_the_time_to_the_second(self):
+        row = _row({"ts": "2027-01-05T09:03:07.250+01:00", "msg": "command /start"}, None, with_exc_type=False)
+
+        self.assertEqual(row, "<b>5-1-2027 09:03:07</b> command /start")
+
+    def test_a_time_that_is_not_iso_is_shown_as_it_is(self):
+        row = _row({"ts": "gisteren", "msg": "command /start"}, None, with_exc_type=False)
+
+        self.assertEqual(row, "<b>gisteren</b> command /start")
 
 
 class WhoTest(unittest.TestCase):

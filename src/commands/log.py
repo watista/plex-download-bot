@@ -319,7 +319,7 @@ def _day(day: str) -> str:
 
 
 def _row(line: dict, names: dict[int, str] | None, with_exc_type: bool) -> str:
-    """ A line on a page: <b>14:05</b> msg, without the event.
+    """ A line on a page: <b>7-12-2026 14:05:09</b> msg, without the event.
 
     A Fout is short, with its kind, service and reason, and its Code to copy. With with_exc_type the type of the
     exception comes after it, but never the traceback. names puts the Telegram name in front, on a page with more
@@ -338,11 +338,21 @@ def _row(line: dict, names: dict[int, str] | None, with_exc_type: bool) -> str:
     if len(text) > ROW_LENGTH:
         text = text[:ROW_LENGTH - 1] + "…"
 
-    row = f"<b>{_escape(line.get('ts', '')[11:16])}</b> {_escape(text)}"
+    row = f"<b>{_escape(_moment(line.get('ts', '')))}</b> {_escape(text)}"
     if not is_fault:
         return row
     code = f" <code>{_escape(line['interaction_id'])}</code>" if line.get("interaction_id") else ""
     return f"⚠️ {row}{code}"
+
+
+def _moment(ts: object) -> str:
+    """ The date and time of a line in its own time zone, like 7-12-2026 14:05:09: the day and the month without a
+    leading zero, the time to the second. A ts that is not ISO as it is. """
+    try:
+        moment = datetime.fromisoformat(str(ts))
+    except ValueError:
+        return str(ts)
+    return f"{moment.day}-{moment.month}-{moment.year} {moment:%H:%M:%S}"
 
 
 def _callback_data(direction: str, target: _Target, position: Position) -> str | None:
