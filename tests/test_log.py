@@ -10,6 +10,7 @@ import tempfile
 import time
 import unittest
 import warnings
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -79,9 +80,14 @@ class LogFolder:
             handler.close()
         logging.captureWarnings(False)
 
-    def at(self, moment: str):
-        """ Freezes the clock of the log records at this ISO 8601 moment """
-        return patch("time.time", return_value=datetime.fromisoformat(moment).timestamp())
+    @staticmethod
+    @contextmanager
+    def at(moment: str):
+        """ Freezes the clock of the log records at this ISO 8601 moment. From Python 3.13 a record reads
+        time.time_ns, before that time.time. """
+        timestamp = datetime.fromisoformat(moment).timestamp()
+        with patch("time.time", return_value=timestamp), patch("time.time_ns", return_value=round(timestamp * 1e9)):
+            yield
 
     def raw(self, name: str) -> str:
         """ The text of a file in the log folder, empty if there is no such file """
