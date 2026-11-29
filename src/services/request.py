@@ -49,7 +49,8 @@ async def call(service: str, action: str, attempt: Callable[[], Awaitable[Answer
 
     attempt does one attempt and gives back its Answer; action says what the request is for, like "movie request".
     The answer, or the exception of a service that cannot be reached, is sorted out as in the table of the spec:
-    a Storing is tried again and only raised after the last attempt, a 4xx is a Bug, and a 401 or 403 an
+    a Storing is tried again and only raised after the last attempt, except a timeout, which ends the request at
+    once. A 4xx is a Bug, and a 401 or 403 an
     Inrichtingsfout of the key. Any other exception falls through as it is. A successful answer ends a Storing of
     the service in faults, the meldfunctie, and passes the check of its key.
 
@@ -78,7 +79,9 @@ async def call(service: str, action: str, attempt: Callable[[], Awaitable[Answer
             answer = await attempt()
         except UNREACHABLE as error:
             http_call(number, started, error=error)
-            if number < retries:
+            # A timeout is not tried again: the user waited the whole timeout already, and a request that timed out
+            # may have arrived
+            if number < retries and not isinstance(error, TimeoutError):
                 await asyncio.sleep(RETRY_WAIT)
                 continue
             raise Fault.disruption(service=service, what=f"{service_name(service)} is not responding") from error

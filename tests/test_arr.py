@@ -1,11 +1,12 @@
 #!/usr/bin/python3
 
+import asyncio
 import json
 import os
 import unittest
 from unittest.mock import AsyncMock, patch
 
-from aiohttp import web
+from aiohttp import ClientTimeout, web
 from aiohttp.test_utils import TestServer
 
 from src.faults import Fault, FaultKind
@@ -20,6 +21,9 @@ from test_log import DEBUG, SECRETS, LogFolder
 # What Radarr answers to a movie that is already in Radarr
 ALREADY_ADDED = [{"propertyName": "TmdbId", "errorMessage": "This movie has already been added",
                   "attemptedValue": 803796, "severity": "error", "errorCode": "MovieExistsValidator"}]
+
+# An answer of the fake server that does not come until the test is over
+HANG = object()
 
 GAME_OF_THRONES = {"id": 7, "title": "Game of Thrones", "year": 2011, "tmdbId": 1399, "titleSlug": "game-of-thrones",
                    "path": "/media/series/Game of Thrones"}
@@ -47,6 +51,10 @@ class ArrTest(LogFolder, unittest.IsolatedAsyncioTestCase):
         self.addAsyncCleanup(self.server.close)
         self.enterContext(patch.dict(os.environ, {"RADARR_URL": self.url(), "SONARR_URL": self.url()}))
 
+        # Lets a request that got HANG go on before the server closes, which would otherwise wait for it
+        self.hang = asyncio.Event()
+        self.addCleanup(self.hang.set)
+
     def url(self, path: str = "") -> str:
         """ The URL of the API on the fake server, as RADARR_URL has it """
         return str(self.server.make_url(f"/api/v3{path}"))
@@ -55,6 +63,8 @@ class ArrTest(LogFolder, unittest.IsolatedAsyncioTestCase):
         body = await request.json() if request.can_read_body else None
         self.requests.append((request.method, request.path, dict(request.query), body))
         status, answer = self.answers[(request.method, request.path)].pop(0)
+        if answer is HANG:
+            await self.hang.wait()
         if isinstance(answer, str):
             return web.Response(status=status, text=answer)
         return web.json_response(answer, status=status)
@@ -124,6 +134,19 @@ class ArrTest(LogFolder, unittest.IsolatedAsyncioTestCase):
         fault = caught.exception
         self.assertEqual((fault.kind, fault.what), (FaultKind.DISRUPTION, "Radarr is not responding"))
         self.assertIsNotNone(fault.__cause__)
+
+    async def test_a_radarr_that_does_not_answer_is_a_storing_after_one_attempt(self):
+        # Like a lookup while the metadata server does not answer Radarr: the user hears of it after one timeout
+        self.answer("GET", "/movie/lookup", (200, HANG), (200, []))
+
+        with patch("src.services.arr.TIMEOUT", ClientTimeout(total=0.2)):
+            with self.assertRaises(Fault) as caught:
+                await Radarr(self.faults).lookup_by_name("dune")
+
+        fault = caught.exception
+        self.assertEqual((fault.kind, fault.what), (FaultKind.DISRUPTION, "Radarr is not responding"))
+        self.assertIsInstance(fault.__cause__, TimeoutError)
+        self.assertEqual(len(self.requests), 1)
 
     async def test_the_search_for_missing_media(self):
         for client, name in ((Radarr, "missingMoviesSearch"), (Sonarr, "MissingEpisodeSearch")):

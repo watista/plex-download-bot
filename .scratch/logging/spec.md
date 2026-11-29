@@ -645,9 +645,10 @@ Bronnen: 14 en 15, met 01, 09 en 12.
     - Per poging schrijft hij een `http_call` op DEBUG.
     - Hij zet een antwoord of exceptie om volgens de tabel in [hoofdstuk 8](#indeling).
     - Bij een Storing probeert hij het opnieuw, en pas na de laatste poging gooit hij de Fault. Dat is één mislukte poging.
+    - Een timeout probeert hij niet opnieuw: hij gooit meteen de Fault. De Gebruiker heeft dan al de hele timeout gewacht, en een request die verliep, kan toch zijn aangekomen. Met 3 pogingen van 30 seconden kwam de Foutmelding bij een Radarr die niet antwoordde pas na ruim anderhalve minuut (besloten op 29 november 2026).
     - Bij succes roept hij `faults.ok(service)` aan.
 
-    De client geeft alleen mee hoe hij één poging doet. Daar komen de status, de body en de reden uit, of bij plexapi en transmission-rpc de omzetting van hun excepties. Radarr en Sonarr houden 3 pogingen, de andere diensten 1, zoals nu.
+    De client geeft alleen mee hoe hij één poging doet. Daar komen de status, de body en de reden uit, of bij plexapi en transmission-rpc de omzetting van hun excepties. Radarr en Sonarr houden 3 pogingen, de andere diensten 1, zoals nu. Een poging naar Radarr of Sonarr duurt hooguit 15 seconden, waarvan hooguit 5 voor het verbinden.
 
 ### De Interactie en de wrappers
 
@@ -710,6 +711,7 @@ Met `unittest`, net als `tests/test_movie_states.py`, dus zonder nieuwe dependen
   - de heartbeat start na 60 seconden opnieuw (met een nep-`sleep`)
 - **Requestregel**:
   - 3 keer een 503 geeft één Storing, pas na de laatste poging
+  - een timeout geeft meteen een Storing, zonder nieuwe poging
   - een 400 wordt een Bug met de reden (hooguit 300 tekens) en de status
   - 401 en 403 worden een Inrichtingsfout
   - na een geslaagd antwoord wordt `ok` één keer aangeroepen

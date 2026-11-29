@@ -4,7 +4,7 @@ import os
 import unittest
 from unittest.mock import AsyncMock, patch
 
-from aiohttp import ClientConnectionError
+from aiohttp import ClientConnectionError, ConnectionTimeoutError, ServerTimeoutError
 
 from src.faults import Fault, FaultKind
 from src.log import setup_logging
@@ -68,7 +68,7 @@ class CallTest(LogFolder, unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.faults.oks, ["radarr"])
 
     async def test_a_service_that_cannot_be_reached_is_a_storing_from_the_exception(self):
-        for error in (ClientConnectionError("Cannot connect to host radarr.example.com:443"), TimeoutError()):
+        for error in (ClientConnectionError("Cannot connect to host radarr.example.com:443"), ConnectionRefusedError()):
             with self.subTest(error=type(error).__name__):
                 attempt = self.attempt(error, error, error)
 
@@ -80,6 +80,31 @@ class CallTest(LogFolder, unittest.IsolatedAsyncioTestCase):
                                  (FaultKind.DISRUPTION, "Radarr is not responding", None))
                 self.assertIs(fault.__cause__, error)
                 self.assertEqual(attempt.await_count, 3)
+
+    async def test_a_timeout_is_a_storing_that_is_not_tried_again(self):
+        # The user waited the whole timeout already, and a request that timed out may have arrived
+        for error in (TimeoutError(), ServerTimeoutError("Timeout on reading data from socket"),
+                      ConnectionTimeoutError("Connection timeout to host radarr.example.com:443")):
+            with self.subTest(error=type(error).__name__):
+                self.sleep.reset_mock()
+                attempt = self.attempt(error, Answer(201, {"id": 1}))
+
+                with self.assertRaises(Fault) as caught:
+                    await self.call(attempt)
+
+                fault = caught.exception
+                self.assertEqual((fault.kind, fault.what), (FaultKind.DISRUPTION, "Radarr is not responding"))
+                self.assertIs(fault.__cause__, error)
+                self.assertEqual(attempt.await_count, 1)
+                self.sleep.assert_not_awaited()
+
+    async def test_a_timeout_after_a_503_ends_the_request(self):
+        attempt = self.attempt(Answer(503, None, "Service Unavailable"), TimeoutError(), Answer(201, {"id": 1}))
+
+        with self.assertRaises(Fault):
+            await self.call(attempt)
+
+        self.assertEqual(attempt.await_count, 2)
 
     async def test_a_400_is_a_bug_with_the_reason_and_the_status(self):
         attempt = self.attempt(Answer(400, ALREADY_ADDED, "This movie has already been added"))
