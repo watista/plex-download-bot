@@ -5,6 +5,7 @@ from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import CallbackContext, ConversationHandler
 from src.conversation import MENU_BUTTONS, command_or_choice_line
 from src.log import get_logger
+from src.telegram_out import answer_button
 from src.states import HELP_CHOICE, HELP_OTHER
 
 
@@ -31,7 +32,7 @@ class Help:
         log.info(**command_or_choice_line(update))
 
         # Extract callback data and acknowledge the callback
-        await update.callback_query.answer()
+        await answer_button(update.callback_query)
 
         # Create the options keyboard
         reply_markup = InlineKeyboardMarkup([
@@ -99,7 +100,7 @@ class Help:
     async def usage(self, update: Update, context: CallbackContext) -> None:
 
         # Extract callback data and acknowledge the callback
-        await update.callback_query.answer()
+        await answer_button(update.callback_query)
 
         # Log, and tell the Beheerder
         await self._log_choice_and_tell_admin(update, f"*ℹ️ User invoked the /help - Hoe gebruik je deze bot command ℹ️*\nUsername: {update.effective_user.first_name}\nUser ID: {update.effective_user.id}")
@@ -128,7 +129,7 @@ class Help:
     async def faq(self, update: Update, context: CallbackContext) -> None:
 
         # Extract callback data and acknowledge the callback
-        await update.callback_query.answer()
+        await answer_button(update.callback_query)
 
         # Log, and tell the Beheerder
         await self._log_choice_and_tell_admin(update, f"*ℹ️ User invoked the /help - FAQ command ℹ️*\nUsername: {update.effective_user.first_name}\nUser ID: {update.effective_user.id}")
@@ -160,7 +161,7 @@ class Help:
     async def new_account(self, update: Update, context: CallbackContext) -> None:
 
         # Extract callback data and acknowledge the callback
-        await update.callback_query.answer()
+        await answer_button(update.callback_query)
 
         # Log, and tell the Beheerder
         await self._log_choice_and_tell_admin(update, f"*ℹ️ User invoked the /help - New account command ℹ️*\nUsername: {update.effective_user.first_name}\nUser ID: {update.effective_user.id}")
@@ -178,7 +179,7 @@ class Help:
     async def quality(self, update: Update, context: CallbackContext) -> None:
 
         # Extract callback data and acknowledge the callback
-        await update.callback_query.answer()
+        await answer_button(update.callback_query)
 
         # Log, and tell the Beheerder
         await self._log_choice_and_tell_admin(update, f"*ℹ️ User invoked the /help - Quality command ℹ️*\nUsername: {update.effective_user.first_name}\nUser ID: {update.effective_user.id}")
@@ -194,7 +195,7 @@ class Help:
     async def other(self, update: Update, context: CallbackContext) -> int:
 
         # Extract callback data and acknowledge the callback
-        await update.callback_query.answer()
+        await answer_button(update.callback_query)
 
         # Log, and tell the Beheerder
         await self._log_choice_and_tell_admin(update, f"*ℹ️ User invoked the /help - Other command ℹ️*\nUsername: {update.effective_user.first_name}\nUser ID: {update.effective_user.id}")

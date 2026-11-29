@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 
-""" Verzendfunctie: the one way the bot itself sends a message to Telegram """
+""" Verzendfunctie: the one way the bot itself sends a message to Telegram, and the answer to a press on a button """
 
 import html
 import logging
@@ -10,7 +10,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from time import monotonic
 
-from telegram import Bot, InlineKeyboardMarkup, LinkPreviewOptions
+from telegram import Bot, CallbackQuery, InlineKeyboardMarkup, LinkPreviewOptions
 from telegram.error import BadRequest, Forbidden, NetworkError, RetryAfter, TelegramError
 from telegram.request import HTTPXRequest, RequestData
 
@@ -26,6 +26,9 @@ MAX_LENGTH = 4096
 
 # How a BadRequest starts when Telegram rejects the formatting, in lower case
 REJECTED_FORMATTING = ("can't parse entities", "can't parse message text")
+
+# How a BadRequest starts when the press on a button came in too late to answer, in lower case
+ANSWERED_TOO_LATE = "query is too old"
 
 # The method of the Bot API that polls, which gets no http_call
 POLLING = "getUpdates"
@@ -78,6 +81,23 @@ def cut(text: str) -> str:
 def rejects_formatting(error: BadRequest) -> bool:
     """ True when Telegram refused a message because it could not parse its HTML or MarkdownV2 """
     return error.message.lower().startswith(REJECTED_FORMATTING)
+
+
+async def answer_button(query: CallbackQuery) -> None:
+    """ Answers a press on a button, which stops the spinner on it in Telegram.
+
+    Telegram takes the answer only shortly after the press. The bot handles the updates one by one, so a press can wait
+    longer than that behind another update, like one with a Radarr that does not respond. The press still counts: the
+    answer is then only a line, of the handler that answers, and the handler goes on. Every other BadRequest goes
+    through to the wrapper.
+    """
+    try:
+        await query.answer()
+    except BadRequest as error:
+        if not error.message.lower().startswith(ANSWERED_TOO_LATE):
+            raise
+        log.warning(f"answered button {query.data!r} too late: Telegram no longer takes the answer", stacklevel=2,
+                    event="button_answered_late", button=query.data, reason=error.message, exc_type="BadRequest")
 
 
 def escape_markdown(text: str) -> str:

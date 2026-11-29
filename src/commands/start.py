@@ -11,6 +11,7 @@ from telegram.ext import CallbackContext, ConversationHandler
 from src.conversation import command_of, command_or_choice_line
 from src.faults import Fault
 from src.log import get_logger
+from src.telegram_out import answer_button
 from src.states import VERIFY, REQUEST_ACCOUNT, REQUEST_MOVIE, REQUEST_SERIE, VERIFY_PWD
 
 
@@ -91,7 +92,7 @@ class Start:
         # The option: the button of the start menu, or the command without its slash
         if update.callback_query:
             context.user_data["media_option"] = update.callback_query.data
-            await update.callback_query.answer()
+            await answer_button(update.callback_query)
         else:
             context.user_data["media_option"] = command_of(update).removeprefix("/")
 
@@ -218,6 +219,7 @@ class Start:
 
     async def account_request(self, update: Update, context: CallbackContext) -> Optional[int]:
         """ The button for a new account in the start menu: no login needed, also not in maintenance mode """
+        await answer_button(update.callback_query)
         log.info(**command_or_choice_line(update))
         return await self.parse_request(update, context)
 
@@ -230,10 +232,10 @@ class Start:
         return self.mode == "maintenance" and option in NEEDS_PRIMARY
 
     async def parse_request(self, update: Update, context: CallbackContext) -> Optional[int]:
+        """ The option chosen, after the login if it needs one. The caller answered the button already. """
 
         if update.callback_query:
             context.user_data["media_option"] = update.callback_query.data
-            await update.callback_query.answer()
 
         # In maintenance mode, intercept the options that need Plex/Sonarr/Radarr
         if self.in_maintenance(context.user_data.get("media_option")):

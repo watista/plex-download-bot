@@ -3,23 +3,27 @@
 import asyncio
 import unittest
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import AsyncMock, MagicMock, patch
 from urllib.parse import parse_qs
 
 import httpx
-from telegram import InlineKeyboardButton, InlineKeyboardMarkup
+from telegram import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.error import BadRequest, Forbidden, NetworkError, RetryAfter, TimedOut
 from telegram.ext import ExtBot
 
 from src.faults import Fault, FaultKind
 from src.interaction import guard_job
 from src.log import setup_logging
-from src.telegram_out import Delivery, TelegramOut, TelegramRequest
+from src.telegram_out import Delivery, TelegramOut, TelegramRequest, answer_button
+from test_conversation import press
 from test_interaction import FakeFaults
 from test_log import DEBUG, MAIN, SECRETS, LogFolder
 
 
 ADMIN_CHAT = "-1001234"
+
+# What Telegram answers to the answer of a press that came in too late
+TOO_OLD = "Query is too old and response timeout expired or query id is invalid"
 
 # The user list of data.json: user ID to account name
 ACCOUNTS = {555: "anna"}
@@ -323,6 +327,48 @@ def answer(status: int, result=None, description: str | None = None):
 def unreachable(request: httpx.Request) -> httpx.Response:
     """ Telegram cannot be reached at all """
     raise httpx.ConnectError("[Errno -3] Temporary failure in name resolution", request=request)
+
+
+def pressed(answer: Exception | None = None) -> CallbackQuery:
+    """ A press on the button movie_request, whose answer Telegram answers with this exception, if any """
+    query = press("movie_request").callback_query
+    query.set_bot(MagicMock(answer_callback_query=AsyncMock(side_effect=answer)))
+    return query
+
+
+class AnswerButtonTest(LogFolder, unittest.IsolatedAsyncioTestCase):
+    """ answer_button: the answer to a press on a button, which stops the spinner on it """
+
+    def setUp(self):
+        super().setUp()
+        setup_logging("dev", "INFO", str(self.folder), False)
+        self.enterContext(self.at("2026-11-03T14:05:12+01:00"))
+
+    async def test_a_press_is_answered_without_a_line(self):
+        query = pressed()
+
+        await answer_button(query)
+
+        query.get_bot().answer_callback_query.assert_awaited_once()
+        self.assertEqual(self.read(MAIN), [])
+
+    async def test_a_press_that_came_in_too_late_is_only_a_line(self):
+        # The press waited behind an update with a Radarr that did not respond, and Telegram no longer takes the answer
+        await answer_button(pressed(BadRequest(TOO_OLD)))
+
+        [line] = self.lines("button_answered_late")
+        self.assertEqual(line["msg"], "answered button 'movie_request' too late: Telegram no longer takes the answer")
+        self.assertEqual((line["level"], line["button"], line["reason"], line["exc_type"]),
+                         ("WARNING", "movie_request", TOO_OLD, "BadRequest"))
+        self.assertNotIn("fault", line)
+        # The line is of the handler that answers, not of answer_button
+        self.assertTrue(line["src"].endswith(" in test_a_press_that_came_in_too_late_is_only_a_line"), line["src"])
+
+    async def test_any_other_bad_request_goes_through_to_the_wrapper(self):
+        with self.assertRaises(BadRequest):
+            await answer_button(pressed(BadRequest("Chat not found")))
+
+        self.assertEqual(self.read(MAIN), [])
 
 
 class TelegramRequestTest(LogFolder, unittest.IsolatedAsyncioTestCase):

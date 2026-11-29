@@ -103,6 +103,7 @@ Een Storing die aanhoudt, blijft per poging WARNING. Dat hij is opgeschaald, zie
 | `http_call` | DEBUG | elke poging van een request naar een dienst | 06, 14 |
 | `bot_started`, `bot_stopped` | INFO | start en stop van de bot | 06, 12 |
 | `bot_crashed` | WARNING of ERROR | het proces crasht na de logging-setup | 12 |
+| `button_answered_late` | WARNING | een knopdruk kwam te laat binnen om hem nog te beantwoorden, omdat hij achter een andere update wachtte; de knopdruk telt wel, met `button` en de tekst van Telegram in `reason` | besloten op 29 november 2026 |
 
 Een regel over een Fout herken je aan het veld `fault`.
 
@@ -327,6 +328,7 @@ Geen Fout, alleen een logregel:
 - een Conflict bij de start (WARNING zonder `fault`)
 - geen Plex-match voor een titel: de Gebruiker krijgt het bericht zonder link
 - `/message_all` of een ander Gebruikersbericht dat niet aankomt (`user_message` op WARNING)
+- `BadRequest: Query is too old` bij het beantwoorden van een knopdruk (`button_answered_late` op WARNING): de bot handelt de updates één voor één af, dus een knopdruk kan langer wachten dan Telegram het antwoord aanneemt. Het antwoord stopt alleen het laadrondje, dus het Gesprek gaat gewoon door. Alle knoppen gaan via `answer_button` in `src/telegram_out.py`.
 - een regel van een library
 
 ### Per geval
@@ -702,6 +704,7 @@ Met `unittest`, net als `tests/test_movie_states.py`, dus zonder nieuwe dependen
   - een `NetworkError` wordt een Fault, en `Forbidden` geeft "niet afgeleverd"
   - het maskeren en de grens van 4096 tekens
   - de regel `user_message` met de accountnaam van de ontvanger, of een WARNING als het mislukt
+  - een knopdruk die te laat binnenkwam: alleen de regel `button_answered_late`, en het Gesprek gaat door
 - **Interactie**:
   - een Fault in een handler geeft `END` en een Foutmelding, met of zonder "op de hoogte" en met de regel `Code:`
   - bij een Storing van Telegram komt er geen Foutmelding

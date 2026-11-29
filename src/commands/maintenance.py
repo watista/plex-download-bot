@@ -37,10 +37,8 @@ class Maintenance:
     async def notice(self, update: Update, context: CallbackContext) -> int:
         """Reply with the maintenance message and end the conversation.
 
-        Used for film/serie/serie-update flows that depend on the primary host.
+        Used for film/serie/serie-update flows that depend on the primary host. A button of the start menu is answered
+        already, by Start.verification.
         """
-        if update.callback_query:
-            await update.callback_query.answer()
-
         await self.function.send_message(self.MAINTENANCE_TEXT, update, context)
         return ConversationHandler.END
