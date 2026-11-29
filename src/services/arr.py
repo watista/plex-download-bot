@@ -16,8 +16,9 @@ if TYPE_CHECKING:
     from src.faults import FaultReporter
 
 
-# The longest a request to Radarr or Sonarr may take
-TIMEOUT = ClientTimeout(total=30)
+# The longest a request to Radarr or Sonarr may take, and the longest it may take to connect. A user waits for it, and
+# a timeout is not tried again, so this is also how long a Radarr that does not answer keeps a user waiting.
+TIMEOUT = ClientTimeout(total=15, connect=5)
 
 
 class ArrApiHandler(ABC):
