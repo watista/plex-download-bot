@@ -40,6 +40,16 @@ def title_and_year(media: dict) -> str:
     return f"{title} ({media['year']})" if media.get("year") else title
 
 
+def admin_media_text(user_data: dict) -> str:
+    """ The chosen media item as an admin message names it: film or serie, its title with the year of a film, and its
+    tmdbId. The title in media_data is sanitized for the Markdown of the message by then. """
+    media = user_data["media_data"]
+    title = media.get("title") or "Unknown title"
+    if user_data["label"] == "film" and media.get("year"):
+        title = f"{title} ({media['year']})"
+    return f"the {user_data['label']} {title} - ({media.get('tmdbId', 'unknown')})"
+
+
 def _disk_of(folder: str, disks) -> str | None:
     """ The disk a folder is on: the most specific of the disks it lies under, None when it lies under none """
     under = [disk for disk in disks if folder == disk or folder.startswith(disk.rstrip(os.sep) + os.sep)]
@@ -339,7 +349,7 @@ class Media(ABC):
 
                 # Inform owner about unmonitored series if defined
                 if "inform_unmonitored" in details:
-                    await self.telegram.send_admin_message(f"*ℹ️ User has requested {context.user_data['media_data']['title']} which has been marked as unmonitored ℹ️*\nGebruiker verwacht reactie of het wel/niet gedownload gaat worden.\nGebruiker: {context.user_data['gebruiker']}\nUsername: {update.effective_user.first_name}\nUser ID: {update.effective_user.id}",
+                    await self.telegram.send_admin_message(f"*ℹ️ User has requested {admin_media_text(context.user_data)} which has been marked as unmonitored ℹ️*\nGebruiker verwacht reactie of het wel/niet gedownload gaat worden.\nGebruiker: {context.user_data['gebruiker']}\nUsername: {update.effective_user.first_name}\nUser ID: {update.effective_user.id}",
                                                            f"request of an unmonitored {MEDIA_TYPES[self.label]}")
 
                 # Send the message if defined
@@ -376,7 +386,7 @@ class Media(ABC):
                     await self.write_to_stats(update, context)
 
                     # Tell the Beheerder
-                    await self.telegram.send_admin_message(f"*ℹ️ User has requested {context.user_data['media_data']['title']} - ({context.user_data['media_data']['tmdbId']}) while it's already downløaded ℹ️*\nGebruiker: {context.user_data['gebruiker']}\nUsername: {update.effective_user.first_name}\nUser ID: {update.effective_user.id}",
+                    await self.telegram.send_admin_message(f"*ℹ️ User has requested {admin_media_text(context.user_data)} while it's already downløaded ℹ️*\nGebruiker: {context.user_data['gebruiker']}\nUsername: {update.effective_user.first_name}\nUser ID: {update.effective_user.id}",
                                                            f"request of a downloaded {MEDIA_TYPES[self.label]}")
 
                     # Return the next specific state
@@ -388,16 +398,9 @@ class Media(ABC):
                     # Send the notify message
                     await self.ask_notify_question(update, context, "notify", f"Wil je een melding ontvangen als {context.user_data['media_data']['title']} online staat?")
 
-                # Tell the Beheerder (films: include release year next to title when Radarr provides it)
-                md = context.user_data["media_data"]
-                title_for_log = md.get("title") or "Unknown title"
-                if context.user_data["label"] == "film":
-                    movie_year = md.get("year")
-                    if movie_year:
-                        title_for_log = f"{title_for_log} ({movie_year})"
-
+                # Tell the Beheerder
                 await self.telegram.send_admin_message(
-                    f"*ℹ️ User has requested the {context.user_data['label']} {title_for_log} - ({md.get('tmdbId', 'unknown')}) ℹ️*\n"
+                    f"*ℹ️ User has requested {admin_media_text(context.user_data)} ℹ️*\n"
                     f"Gebruiker: {context.user_data['gebruiker']}\nUsername: {update.effective_user.first_name}\nUser ID: {update.effective_user.id}",
                     f"{MEDIA_TYPES[self.label]} requested",
                 )

@@ -154,7 +154,9 @@ class MovieStateTest(MovieTest):
 
         self.assertEqual(state, MOVIE_NOTIFY)
         self.radarr.queue_download.assert_not_awaited()
-        self.assertTrue(any("marked as unmonitored" in msg for msg in self.admin_messages()))
+        # The Beheerder sees that it is a film, and which one
+        self.assertTrue(any("User has requested the film KPop Demon Hunters (2025) - (803796) which has been marked "
+                            "as unmonitored" in msg for msg in self.admin_messages()))
         [line] = self.lines("media_request")
         self.assertEqual(line["outcome"], "unmonitored")
 
@@ -180,7 +182,8 @@ class MovieStateTest(MovieTest):
         [line] = self.lines("media_request")
         self.assertEqual(line["msg"], "chose option 1: Dune (2021): already downloaded")
         self.assertEqual(line["outcome"], "already_downloaded")
-        self.assertTrue(any("while it's already downløaded" in msg for msg in self.admin_messages()))
+        self.assertTrue(any("User has requested the film Dune (2021) - (438631) while it's already downløaded" in msg
+                            for msg in self.admin_messages()))
 
     async def test_downloaded_movie_with_its_link_in_plex(self):
         self.movie.plex.link = AsyncMock(return_value="https://app.plex.tv/desktop/#!/server/id/details?key=7")
