@@ -12,6 +12,7 @@ from typing import Optional
 
 from src.states import VERIFY, REQUEST_ACCOUNT, REQUEST_ACCOUNT_EMAIL, REQUEST_ACCOUNT_PHONE, REQUEST_ACCOUNT_REFER, REQUEST_MOVIE, REQUEST_SERIE, VERIFY_PWD, MOVIE_OPTION, MOVIE_NOTIFY, SERIE_OPTION, SERIE_NOTIFY, MOVIE_UPGRADE, SERIE_UPGRADE, SERIE_UPGRADE_OPTION, MOVIE_UPGRADE_INFO, SERIE_UPGRADE_INFO, HELP_CHOICE, HELP_OTHER, MESSAGE_ID, MESSAGE_MESSAGE, REQUEST_AGAIN, MESSAGE_ALL_ID, AFMELDEN_OPTIE, AANMELD_OPTIE, AANMELD_CHOICE, AANMELDEN_SERIE, ADD_MOVIE, ADD_MOVIE_USER, MOVIE_UPGRADE_INFO_OTHER
 from src.functions import Functions
+from src.access import AccessWatch
 from src.commands.privacy import Privacy
 from src.commands.help import Help
 from src.commands.start import Start
@@ -180,12 +181,17 @@ class Bot:
     def _register_handlers(self) -> None:
         """Registers the Gesprek of the current mode, the stand-alone handlers,
         and last the catch-all for the input that none of them takes. Every
-        callback is guarded."""
+        callback is guarded, except that of the watch on who uses the bot."""
         if self.mode == "normal":
             self.conversation = self._build_normal_conversation()
         else:
             self.conversation = self._build_maintenance_conversation()
         self.application.add_handler(self._guarded(self.conversation))
+
+        # The watch on who uses the bot, in a group of its own in front of the others: it sees every update, and
+        # the handlers below still take it. Not guarded: the sender must not get a Foutmelding about it.
+        self.access = AccessWatch(self.allowed_users, self.account_for, self.telegram, self.faults)
+        self.application.add_handlers(self.access.handlers(), group=-1)
 
         # Stand-alone handlers, also in the middle of a Gesprek
         self.application.add_handler(

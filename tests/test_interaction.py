@@ -750,7 +750,9 @@ class BotHandlersTest(unittest.TestCase):
             with self.subTest(mode=mode):
                 bot = self.bot(mode)
 
-                handlers = all_handlers(bot.application)
+                # All but the watch on who uses the bot: it reports its own Fout, without a Foutmelding to the sender
+                handlers = [handler for handler in all_handlers(bot.application)
+                            if handler.callback != bot.access.watch]
 
                 # Not just the handful of handlers of the application: also every handler inside the Gesprek
                 self.assertGreater(len(handlers), 40)
