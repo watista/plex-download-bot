@@ -123,6 +123,14 @@ In Telegram, the admin (`CHAT_ID_ADMIN`) can read the logs of the host the bot r
 all lines of the interaction with the code of an error message. "⬅️ Earlier" and "Later ➡️" browse
 back and forth. Without an argument, `/log` explains itself.
 
+The admin also gets a message about who uses the bot without the right to. The sender gets no reply to it, and
+nothing the admin does themself is reported:
+
+- everything someone who is not logged in sends: a command, a button or text (never the text itself, as it may
+  be a password);
+- an admin command (`/log`, `/message`, `/message_all`, `/add_movie`) of anyone but the admin;
+- an unknown command of a logged-in user.
+
 ## High availability (primary + fallback)
 
 The bot is deployed on two hosts so users keep getting responses when the
