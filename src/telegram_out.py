@@ -30,6 +30,10 @@ REJECTED_FORMATTING = ("can't parse entities", "can't parse message text")
 # How a BadRequest starts when the press on a button came in too late to answer, in lower case
 ANSWERED_TOO_LATE = "query is too old"
 
+# How a BadRequest starts when Telegram could not fetch the image at the url of a message, in lower case
+IMAGE_NOT_FETCHED = ("failed to get http url content", "wrong file identifier/http url specified",
+                     "wrong type of the web page content")
+
 # The method of the Bot API that polls, which gets no http_call
 POLLING = "getUpdates"
 
@@ -81,6 +85,12 @@ def cut(text: str) -> str:
 def rejects_formatting(error: BadRequest) -> bool:
     """ True when Telegram refused a message because it could not parse its HTML or MarkdownV2 """
     return error.message.lower().startswith(REJECTED_FORMATTING)
+
+
+def image_not_fetched(error: BadRequest) -> bool:
+    """ True when Telegram refused a message because it could not fetch the image at its url, like a poster that
+    the site of the poster no longer has or serves too slowly """
+    return error.message.lower().startswith(IMAGE_NOT_FETCHED)
 
 
 async def answer_button(query: CallbackQuery) -> None:
