@@ -4,7 +4,13 @@ import html
 import re
 import asyncio
 from pathlib import Path
-from telegram.error import RetryAfter
+from telegram.error import BadRequest, RetryAfter
+
+from src.log import get_logger
+from src.telegram_out import image_not_fetched
+
+
+log = get_logger(__name__)
 
 class Functions:
     """ Helpers of the commands, like the answers of the bot in a Gesprek. The text of an answer never gets into a
@@ -80,23 +86,30 @@ class Functions:
 
     # Send message with image
     async def send_image(self, caption: str, photo, update, context, reply_markup=None, parse_mode='MarkdownV2') -> None:
+        """ Telegram fetches the image at a url itself. When it cannot, like a poster that is gone, the caption goes
+        out as a message without the image, so the Gesprek goes on. """
+
+        async def send() -> None:
+            await context.bot.send_photo(
+                chat_id=update.effective_chat.id,
+                caption=self.escape_markdown(caption, parse_mode)[:1024],
+                photo=photo,
+                parse_mode=parse_mode,
+                reply_markup=reply_markup
+            )
+
         try:
-            await context.bot.send_photo(
-                chat_id=update.effective_chat.id,
-                caption=self.escape_markdown(caption, parse_mode)[:1024],
-                photo=photo,
-                parse_mode=parse_mode,
-                reply_markup=reply_markup
-            )
-        except RetryAfter as e:
-            await asyncio.sleep(e.retry_after)
-            await context.bot.send_photo(
-                chat_id=update.effective_chat.id,
-                caption=self.escape_markdown(caption, parse_mode)[:1024],
-                photo=photo,
-                parse_mode=parse_mode,
-                reply_markup=reply_markup
-            )
+            try:
+                await send()
+            except RetryAfter as e:
+                await asyncio.sleep(e.retry_after)
+                await send()
+        except BadRequest as e:
+            if not image_not_fetched(e):
+                raise
+            log.warning("Telegram could not fetch the image of a message: sent it without the image",
+                        event="image_not_fetched", url=str(photo), reason=e.message, exc_type="BadRequest")
+            await self.send_message(caption, update, context, reply_markup, parse_mode)
 
 
     # Escape reserverd characters for Markdown V2

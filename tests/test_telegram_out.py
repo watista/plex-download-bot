@@ -12,6 +12,7 @@ from telegram.error import BadRequest, Forbidden, NetworkError, RetryAfter, Time
 from telegram.ext import ExtBot
 
 from src.faults import Fault, FaultKind
+from src.functions import Functions
 from src.interaction import guard_job
 from src.log import setup_logging
 from src.telegram_out import Delivery, TelegramOut, TelegramRequest, answer_button
@@ -368,6 +369,44 @@ class AnswerButtonTest(LogFolder, unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(BadRequest):
             await answer_button(pressed(BadRequest("Chat not found")))
 
+        self.assertEqual(self.read(MAIN), [])
+
+
+class SendImageTest(LogFolder, unittest.IsolatedAsyncioTestCase):
+    """ send_image of Functions: an answer in a Gesprek with an image that Telegram fetches at a url """
+
+    POSTER = "https://artworks.example.com/posters/1.jpg"
+
+    def setUp(self):
+        super().setUp()
+        setup_logging("dev", "INFO", str(self.folder), False)
+        self.enterContext(self.at("2026-11-03T14:05:12+01:00"))
+        self.update = SimpleNamespace(effective_chat=SimpleNamespace(id=777))
+
+    def context(self, *outcomes):
+        return SimpleNamespace(bot=MagicMock(send_photo=AsyncMock(side_effect=outcomes), send_message=AsyncMock()))
+
+    async def test_an_image_that_telegram_cannot_fetch_goes_out_as_text(self):
+        context = self.context(BadRequest("Failed to get http url content"))
+
+        await Functions().send_image("*Optie 6 - Dune (2021)*", self.POSTER, self.update, context)
+
+        # The caption is sent without the image, so the options still count up
+        context.bot.send_message.assert_awaited_once()
+        self.assertEqual(context.bot.send_message.await_args.kwargs["text"], "*Optie 6 \\- Dune \\(2021\\)*")
+        [line] = self.lines("image_not_fetched")
+        self.assertEqual((line["level"], line["url"], line["reason"], line["exc_type"]),
+                         ("WARNING", self.POSTER, "Failed to get http url content", "BadRequest"))
+        self.assertNotIn("fault", line)
+        self.assertNotIn("Dune", self.raw(MAIN))
+
+    async def test_any_other_bad_request_goes_through_to_the_wrapper(self):
+        context = self.context(BadRequest("Can't parse entities: character '!' is reserved"))
+
+        with self.assertRaises(BadRequest):
+            await Functions().send_image("*Dune* (2021)", self.POSTER, self.update, context)
+
+        context.bot.send_message.assert_not_awaited()
         self.assertEqual(self.read(MAIN), [])
 
 
